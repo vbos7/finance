@@ -42,6 +42,8 @@ interface Props {
     onSubmit: (data: InvestimentoFormData) => void;
     onSubmitMeta?: (data: MetaInvestFormData) => void;
     initialData?: InvestimentoFormData;
+    /** Meta à qual o investimento em edição está ligado (aporte em meta). */
+    initialMetaId?: number | null;
     onDelete?: () => void;
     metas?: MetaOption[];
     loading?: boolean;
@@ -82,7 +84,7 @@ const balancoLabel = (value: string): string => {
     return `${MESES[idx]} ${yyyy}`;
 };
 
-export default function InvestimentoModal({ open, onClose, onSubmit, onSubmitMeta, initialData, onDelete, metas, loading }: Props) {
+export default function InvestimentoModal({ open, onClose, onSubmit, onSubmitMeta, initialData, initialMetaId, onDelete, metas, loading }: Props) {
     const [form, setForm] = useState<InvestimentoFormData>(empty);
     const sf = (k: keyof InvestimentoFormData, v: string) => setForm(p => ({ ...p, [k]: v }));
     const editing = !!initialData;
@@ -102,7 +104,7 @@ export default function InvestimentoModal({ open, onClose, onSubmit, onSubmitMet
             const isMeta = initialData?.tipoAtivo === TIPO_META;
             setForm(isMeta ? { ...empty, data: initialData.data } : initialData ?? empty);
             setTab(isMeta ? "meta" : "investimento");
-            setMetaId(isMeta ? metas?.find(m => m.nome === initialData.produto)?.id ?? null : null);
+            setMetaId(isMeta ? initialMetaId ?? null : null);
             setMetaValor(isMeta ? initialData.valor : "");
             setMetaData(initialData?.data ?? "");
             setRecorrente(false);

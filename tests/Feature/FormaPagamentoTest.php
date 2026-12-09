@@ -133,14 +133,78 @@ test('update toggles the parcelavel flag', function () {
     expect($forma->refresh()->parcelavel)->toBeFalse();
 });
 
-test('home exposes only parcelavel formas in configFormasParcelaveis', function () {
-    $user = User::factory()->create();
-    $user->formasPagamento()->create(['nome' => 'Cartão Mercado Pago', 'parcelavel' => true]);
-    $user->formasPagamento()->create(['nome' => 'Pix', 'parcelavel' => false]);
+test('home exposes configFormas with id and parcelavel flag', function () {
+    $user   = User::factory()->create();
+    $cartao = $user->formasPagamento()->create(['nome' => 'Cartão Mercado Pago', 'parcelavel' => true]);
+    $pix    = $user->formasPagamento()->create(['nome' => 'Pix', 'parcelavel' => false]);
 
     $this->actingAs($user)
         ->get(route('home'))
         ->assertInertia(fn ($page) => $page
-            ->where('configFormas', ['Cartão Mercado Pago', 'Pix'])
-            ->where('configFormasParcelaveis', ['Cartão Mercado Pago']));
+            ->where('configFormas', [
+                ['id' => $cartao->id, 'nome' => 'Cartão Mercado Pago', 'parcelavel' => true],
+                ['id' => $pix->id, 'nome' => 'Pix', 'parcelavel' => false],
+            ]));
+});
+
+test('renaming a forma de pagamento is reflected in its linked despesas', function () {
+    $user  = User::factory()->create();
+    $forma = $user->formasPagamento()->create(['nome' => 'Nubank']);
+    $user->despesasVariaveis()->create([
+        'descricao'          => 'Mercado',
+        'categoria_id'       => categoriaId($user, 'Mercado'),
+        'forma_pagamento_id' => $forma->id,
+        'valor'              => 100,
+        'data'               => '2026-01-10',
+        'balanco'            => '2026-01-01',
+    ]);
+
+    $this->actingAs($user)
+        ->put(route('formas-pagamento.update', $forma->id), ['nome' => 'Nubank Roxinho'])
+        ->assertRedirect();
+
+    $this->actingAs($user)
+        ->get(route('home', ['ano' => 2026]))
+        ->assertInertia(fn ($page) => $page
+            ->where('variaveis.0.forma', 'Nubank Roxinho')
+            ->where('variaveis.0.formaId', $forma->id)
+            ->where('formas.0.desp', 100));
+});
+
+test('deleting a forma de pagamento keeps its despesas without a forma', function () {
+    $user    = User::factory()->create();
+    $forma   = $user->formasPagamento()->create(['nome' => 'Boleto']);
+    $despesa = $user->despesasFixas()->create([
+        'descricao'          => 'Aluguel',
+        'categoria_id'       => categoriaId($user, 'Casa'),
+        'forma_pagamento_id' => $forma->id,
+        'valor'              => 2000,
+        'vencimento'         => '2026-01-10',
+        'status'             => 'Pendente',
+    ]);
+
+    $this->actingAs($user)
+        ->delete(route('formas-pagamento.destroy', $forma->id))
+        ->assertRedirect();
+
+    expect($despesa->refresh()->forma_pagamento_id)->toBeNull();
+});
+
+test('despesa rejects a forma de pagamento from another user', function () {
+    $user   = User::factory()->create();
+    $other  = User::factory()->create();
+    $alheia = $other->formasPagamento()->create(['nome' => 'Cartão alheio']);
+
+    $this->actingAs($user)
+        ->post(route('despesas-variaveis.store'), [
+            'descricao'   => 'Compra',
+            'categoriaId' => categoriaId($user, 'Mercado'),
+            'formaId'     => $alheia->id,
+            'valor'       => 10,
+            'data'        => '10/01/2026',
+            'balanco'     => '01/2026',
+        ])
+        ->assertSessionHasErrors(['formaId']);
+
+    expect($user->despesasVariaveis()->count())->toBe(0);
 });

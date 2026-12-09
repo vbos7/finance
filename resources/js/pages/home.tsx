@@ -16,6 +16,7 @@ import { Combobox, ComboboxContent, ComboboxEmpty, ComboboxInput, ComboboxItem, 
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Spinner } from "@/components/ui/spinner";
 import MultiSelect from "@/components/multi-select";
+import { type Opcao } from "@/components/option-combobox";
 import DespesaVariavelModal, { type DespesaFormData } from "@/components/despesa-variavel-modal";
 import LancamentosStats from "@/components/lancamentos-stats";
 import GanhoModal, { type GanhoFormData } from "@/components/ganho-modal";
@@ -28,11 +29,11 @@ import ConfigModal, { type ConfigFormData } from "@/components/config-modal";
 /* ── TYPES ─────────────────────────────────────────────────────────────────── */
 
 interface BalancoMensal { mes: string; receita: number; investimento: number; despesa: number }
-interface Ganho { id: number; descricao: string; fonte: string; data: string; valor: number; balanco: string ; grupoId: string | null; grupoTotal: number; grupoRestantes: number }
-interface DespesaFixa { id: number; descricao: string; categoria: string; valor: number; vencimento: string; status: string; dataPgto: string; forma: string; balanco: string ; grupoId: string | null; grupoTotal: number; grupoRestantes: number }
-interface DespesaVariavel { id: number; descricao: string; categoria: string; valor: number; data: string; balanco: string; forma: string ; grupoId: string | null; grupoTotal: number; grupoRestantes: number }
+interface Ganho { id: number; descricao: string; fonte: string; fonteId: number | null; data: string; valor: number; balanco: string ; grupoId: string | null; grupoTotal: number; grupoRestantes: number }
+interface DespesaFixa { id: number; descricao: string; categoria: string; categoriaId: number | null; valor: number; vencimento: string; status: string; dataPgto: string; forma: string; formaId: number | null; balanco: string ; grupoId: string | null; grupoTotal: number; grupoRestantes: number }
+interface DespesaVariavel { id: number; descricao: string; categoria: string; categoriaId: number | null; valor: number; data: string; balanco: string; forma: string; formaId: number | null; grupoId: string | null; grupoTotal: number; grupoRestantes: number }
 interface Divida { id: number; descricao: string; destino: string; valor: number; vencimento: string; status: string; balanco: string ; grupoId: string | null; grupoTotal: number; grupoRestantes: number }
-interface Investimento { id: number; produto: string; empresa: string; valor: number; quantidade: number; valorTotal: number; tipoAtivo: string; provento: number; frequencia: string; data: string; balanco: string ; grupoId: string | null; grupoTotal: number; grupoRestantes: number }
+interface Investimento { id: number; metaId: number | null; produto: string; empresa: string; valor: number; quantidade: number; valorTotal: number; tipoAtivo: string; provento: number; frequencia: string; data: string; balanco: string ; grupoId: string | null; grupoTotal: number; grupoRestantes: number }
 interface Meta { id: number; nome: string; icone: string | null; percent: number; valor: number; investido: number; faltante: number }
 interface FonteRenda { id: number; nome: string; icone: string | null; percent: number; metaAnual: number; receitaAnual: number }
 interface Categoria { id: number; nome: string; icone: string | null; pct: number; lim: number | null; desp: number }
@@ -51,10 +52,9 @@ interface PageProps {
     fontes: FonteRenda[];
     categorias: Categoria[];
     formas: FormaPagamento[];
-    configFontes: string[];
-    configCategorias: string[];
-    configFormas: string[];
-    configFormasParcelaveis: string[];
+    configFontes: Opcao[];
+    configCategorias: Opcao[];
+    configFormas: Opcao[];
 }
 
 // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -268,7 +268,7 @@ const yearOptions = Array.from({length: 5}, (_, i) => String(currentYear - 2 + i
 
 export default function FinancasDashboard() {
     const props = usePage<PageProps>().props;
-    const { auth, ano, balancoMensal, ganhos: dataGanhos, fixas: dataFixas, variaveis: dataVar, dividas: dataDividas, investimentos: dataInvest, metas: dataMetas, fontes: dataFontes, categorias: dataCategs, formas: dataFormas, configFontes, configCategorias, configFormas, configFormasParcelaveis } = props;
+    const { auth, ano, balancoMensal, ganhos: dataGanhos, fixas: dataFixas, variaveis: dataVar, dividas: dataDividas, investimentos: dataInvest, metas: dataMetas, fontes: dataFontes, categorias: dataCategs, formas: dataFormas, configFontes, configCategorias, configFormas } = props;
 
     const curQ = Math.floor(new Date().getMonth() / 4);
     const [qTab, setQTab] = useState(["1º Quadrimestre","2º Quadrimestre","3º Quadrimestre"][curQ]);
@@ -430,7 +430,9 @@ export default function FinancasDashboard() {
     const openEditGanho=(row: Record<string,any>)=>{const r=row as Ganho;setEditingGanho(r);setModalGanho(true);};
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const openEditFixa=(row: Record<string,any>)=>{const r=row as DespesaFixa;setCopyFixa(null);setEditingFixa(r);setModalFixa(true);};
-    const fixaToForm=(d: DespesaFixa): DespesaFixaFormData=>({descricao:d.descricao,categoria:d.categoria,valor:String(d.valor),vencimento:d.vencimento,status:d.status,dataPgto:d.dataPgto,forma:d.forma,dataLimite:""});
+    const idStr=(id: number | null)=>id==null?"":String(id);
+    const fixaToForm=(d: DespesaFixa): DespesaFixaFormData=>({descricao:d.descricao,categoriaId:idStr(d.categoriaId),valor:String(d.valor),vencimento:d.vencimento,status:d.status,dataPgto:d.dataPgto,formaId:idStr(d.formaId),dataLimite:""});
+    const dvToForm=(d: DespesaVariavel): DespesaFormData=>({descricao:d.descricao,categoriaId:idStr(d.categoriaId),valor:String(d.valor),data:d.data,formaId:idStr(d.formaId),balanco:d.balanco,parcelas:"1",dataLimite:""});
     // Fecha o modal de edição e reabre como "nova despesa fixa" pré-preenchida com os dados da atual
     const copyEditFixa=()=>{
         if(!editingFixa) return;
@@ -442,7 +444,7 @@ export default function FinancasDashboard() {
     // Fecha o modal de edição e reabre como "nova despesa" pré-preenchida com os dados da despesa atual
     const copyEditDV=()=>{
         if(!editingDV) return;
-        setCopyDV({descricao:editingDV.descricao,categoria:editingDV.categoria,valor:String(editingDV.valor),data:editingDV.data,forma:editingDV.forma,balanco:editingDV.balanco,parcelas:"1",dataLimite:""});
+        setCopyDV(dvToForm(editingDV));
         setEditingDV(null);
     };
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
@@ -680,14 +682,14 @@ export default function FinancasDashboard() {
             </div>
 
             <DespesaVariavelModal key={editingDV?`edit-${editingDV.id}`:copyDV?"copy":"new"} open={modal} onClose={closeAll} onSubmit={submitDV} loading={loading}
-                categorias={configCategorias} formas={configFormas} formasParcelaveis={configFormasParcelaveis}
-                initialData={editingDV?{descricao:editingDV.descricao,categoria:editingDV.categoria,valor:String(editingDV.valor),data:editingDV.data,forma:editingDV.forma,balanco:editingDV.balanco,parcelas:"1",dataLimite:""}:undefined}
+                categorias={configCategorias} formas={configFormas}
+                initialData={editingDV?dvToForm(editingDV):undefined}
                 copyData={copyDV??undefined}
                 onDelete={editingDV?requestDeleteDV:undefined}
                 onCopy={editingDV?copyEditDV:undefined}/>
             <GanhoModal open={modalGanho} onClose={closeAll} onSubmit={submitGanho} loading={loading}
                 fontes={configFontes}
-                initialData={editingGanho?{descricao:editingGanho.descricao,fonte:editingGanho.fonte,data:editingGanho.data,valor:String(editingGanho.valor),dataLimite:""}:undefined}
+                initialData={editingGanho?{descricao:editingGanho.descricao,fonteId:idStr(editingGanho.fonteId),data:editingGanho.data,valor:String(editingGanho.valor),dataLimite:""}:undefined}
                 onDelete={editingGanho?requestDeleteGanho:undefined}/>
             <DespesaFixaModal key={editingFixa?`edit-${editingFixa.id}`:copyFixa?"copy":"new"} open={modalFixa} onClose={closeAll} onSubmit={submitFixa} loading={loading}
                 categorias={configCategorias} formas={configFormas}
@@ -702,6 +704,7 @@ export default function FinancasDashboard() {
                 onSubmitMeta={submitMetaInvest}
                 metas={dataMetas.map(m=>({id:m.id,nome:m.nome,valor:m.valor,investido:m.investido}))}
                 initialData={editingInvest?{produto:editingInvest.produto,empresa:editingInvest.empresa,valor:String(editingInvest.valor),quantidade:String(editingInvest.quantidade),tipoAtivo:editingInvest.tipoAtivo,provento:String(editingInvest.provento),frequencia:editingInvest.frequencia,data:editingInvest.data,dataLimite:""}:undefined}
+                initialMetaId={editingInvest?.metaId}
                 onDelete={editingInvest?requestDeleteInvest:undefined}/>
             <MetaModal open={modalMeta} onClose={closeAll} onSubmit={submitMeta} loading={loading}
                 initialData={editingMeta?{nome:editingMeta.nome,icone:editingMeta.icone||"Gem",valor:String(editingMeta.valor)}:undefined}

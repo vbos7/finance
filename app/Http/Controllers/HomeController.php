@@ -72,15 +72,16 @@ class HomeController extends Controller
         $user = $request->user();
         $ano  = (int) $request->query('ano', now()->year);
 
-        $ganhos = $user->ganhos()->whereYear('data', $ano)->orderBy('data')->get();
+        $ganhos = $user->ganhos()->with('fonteRenda')->whereYear('data', $ano)->orderBy('data')->get();
         // Fixas aparecem no balanço do mês de pagamento; se ainda não pagas, no mês de vencimento
         $fixas = $user->despesasFixas()
+            ->with(['categoria', 'formaPagamento'])
             ->where(function ($q) use ($ano) {
                 $q->where(fn ($q) => $q->whereNotNull('data_pgto')->whereYear('data_pgto', $ano))
                   ->orWhere(fn ($q) => $q->whereNull('data_pgto')->whereYear('vencimento', $ano));
             })
             ->orderBy('vencimento')->get();
-        $variaveis     = $user->despesasVariaveis()->whereYear('balanco', $ano)->orderBy('balanco')->get();
+        $variaveis     = $user->despesasVariaveis()->with(['categoria', 'formaPagamento'])->whereYear('balanco', $ano)->orderBy('balanco')->get();
         $dividas       = $user->dividas()->whereYear('vencimento', $ano)->orderBy('vencimento')->get();
         $investimentos = $user->investimentos()->whereYear('data', $ano)->orderBy('data')->get();
         $metas         = $user->metas()->orderBy('nome')->get();
@@ -114,9 +115,9 @@ class HomeController extends Controller
         })->values();
 
         // Fontes de renda (agrupa ganhos por fonte + config)
-        $ganhosPorFonte = $ganhos->groupBy('fonte');
+        $ganhosPorFonte = $ganhos->groupBy('fonte_renda_id');
         $fontes         = $configFontes->map(function ($f) use ($ganhosPorFonte) {
-            $receitaAnual = $ganhosPorFonte->has($f->nome) ? round($ganhosPorFonte[$f->nome]->sum('valor'), 2) : 0;
+            $receitaAnual = $ganhosPorFonte->has($f->id) ? round($ganhosPorFonte[$f->id]->sum('valor'), 2) : 0;
             $metaAnual    = (float) $f->meta_anual ?: 0;
             $percent      = $metaAnual > 0 ? round(($receitaAnual / $metaAnual) * 100) : 0;
 
@@ -132,9 +133,9 @@ class HomeController extends Controller
 
         // Categorias (agrupa despesas por categoria + config)
         $todasDespesas = $fixas->concat($variaveis);
-        $despPorCateg  = $todasDespesas->groupBy('categoria');
+        $despPorCateg  = $todasDespesas->groupBy('categoria_id');
         $categorias    = $configCategorias->map(function ($c) use ($despPorCateg) {
-            $desp = $despPorCateg->has($c->nome) ? round($despPorCateg[$c->nome]->sum('valor'), 2) : 0;
+            $desp = $despPorCateg->has($c->id) ? round($despPorCateg[$c->id]->sum('valor'), 2) : 0;
             $lim  = $c->limite_anual ? (float) $c->limite_anual : null;
             $pct  = $lim ? round(($desp / $lim) * 100) : 0;
 
@@ -142,9 +143,9 @@ class HomeController extends Controller
         });
 
         // Formas de pagamento (agrupa despesas por forma + config)
-        $despPorForma = $todasDespesas->groupBy('forma');
+        $despPorForma = $todasDespesas->groupBy('forma_pagamento_id');
         $formas       = $configFormas->map(function ($f) use ($despPorForma) {
-            $desp = $despPorForma->has($f->nome) ? round($despPorForma[$f->nome]->sum('valor'), 2) : 0;
+            $desp = $despPorForma->has($f->id) ? round($despPorForma[$f->id]->sum('valor'), 2) : 0;
             $lim  = $f->limite_anual ? (float) $f->limite_anual : 0;
             $pct  = $lim > 0 ? round(($desp / $lim) * 100) : 0;
 
@@ -172,7 +173,8 @@ class HomeController extends Controller
             'ganhos'        => $ganhos->map(fn ($g) => [
                 'id'             => $g->id,
                 'descricao'      => $g->descricao,
-                'fonte'          => $g->fonte,
+                'fonte'          => $g->fonteRenda->nome ?? '',
+                'fonteId'        => $g->fonte_renda_id,
                 'data'           => $fmtDate($g->data),
                 'valor'          => (float) $g->valor,
                 'balanco'        => $meses[$g->data->month - 1],
@@ -183,12 +185,14 @@ class HomeController extends Controller
             'fixas' => $fixas->map(fn ($d) => [
                 'id'             => $d->id,
                 'descricao'      => $d->descricao,
-                'categoria'      => $d->categoria,
+                'categoria'      => $d->categoria->nome ?? '',
+                'categoriaId'    => $d->categoria_id,
                 'valor'          => (float) $d->valor,
                 'vencimento'     => $fmtDate($d->vencimento),
                 'status'         => $d->status,
                 'dataPgto'       => $fmtDate($d->data_pgto),
-                'forma'          => $d->forma ?? '',
+                'forma'          => $d->formaPagamento->nome ?? '',
+                'formaId'        => $d->forma_pagamento_id,
                 'balanco'        => $meses[($d->data_pgto ?? $d->vencimento)->month - 1],
                 'grupoId'        => $d->grupo_id,
                 'grupoTotal'     => $totFixas[$d->grupo_id] ?? 1,
@@ -197,10 +201,12 @@ class HomeController extends Controller
             'variaveis' => $variaveis->map(fn ($d) => [
                 'id'             => $d->id,
                 'descricao'      => $d->descricao,
-                'categoria'      => $d->categoria,
+                'categoria'      => $d->categoria->nome ?? '',
+                'categoriaId'    => $d->categoria_id,
                 'valor'          => (float) $d->valor,
                 'data'           => $fmtDate($d->data),
-                'forma'          => $d->forma ?? '',
+                'forma'          => $d->formaPagamento->nome ?? '',
+                'formaId'        => $d->forma_pagamento_id,
                 'balanco'        => $d->balanco->format('m/Y'),
                 'grupoId'        => $d->grupo_id,
                 'grupoTotal'     => $totVariaveis[$d->grupo_id] ?? 1,
@@ -220,6 +226,7 @@ class HomeController extends Controller
             ])->values(),
             'investimentos' => $investimentos->map(fn ($inv) => [
                 'id'             => $inv->id,
+                'metaId'         => $inv->meta_id,
                 'produto'        => $inv->produto,
                 'empresa'        => $inv->empresa,
                 'valor'          => (float) $inv->valor,
@@ -235,11 +242,8 @@ class HomeController extends Controller
                 'grupoRestantes' => $this->restantesNoGrupo($datInvest, $inv->grupo_id, $inv->data),
             ])->values(),
             'metas' => $metas->map(function ($m) use ($investimentos) {
-                $investido = round($investimentos
-                    ->where('tipo_ativo', 'Meta Financeira')
-                    ->where('produto', $m->nome)
-                    ->sum('valor'), 2);
-                $percent = $m->valor > 0 ? round(($investido / (float) $m->valor) * 100) : 0;
+                $investido = round($investimentos->where('meta_id', $m->id)->sum('valor'), 2);
+                $percent   = $m->valor > 0 ? round(($investido / (float) $m->valor) * 100) : 0;
 
                 return [
                     'id'        => $m->id,
@@ -251,14 +255,14 @@ class HomeController extends Controller
                     'faltante'  => round((float) $m->valor - $investido, 2),
                 ];
             })->values(),
-            'fontes'           => $fontes->values(),
-            'categorias'       => $categorias->values(),
-            'formas'           => $formas->values(),
-            'configFontes'     => $configFontes->pluck('nome')->values(),
-            'configCategorias' => $configCategorias->pluck('nome')->values(),
-            'configFormas'     => $configFormas->pluck('nome')->values(),
-            // Nomes das formas que permitem parcelamento (libera o campo "Parcelas")
-            'configFormasParcelaveis' => $configFormas->where('parcelavel', true)->pluck('nome')->values(),
+            'fontes'     => $fontes->values(),
+            'categorias' => $categorias->values(),
+            'formas'     => $formas->values(),
+            // Opções dos selects: os lançamentos gravam o id, o nome é só para exibir
+            'configFontes'     => $configFontes->map(fn ($f) => ['id' => $f->id, 'nome' => $f->nome])->values(),
+            'configCategorias' => $configCategorias->map(fn ($c) => ['id' => $c->id, 'nome' => $c->nome])->values(),
+            // "parcelavel" libera o campo "Parcelas" na despesa variável
+            'configFormas' => $configFormas->map(fn ($f) => ['id' => $f->id, 'nome' => $f->nome, 'parcelavel' => (bool) $f->parcelavel])->values(),
         ]);
     }
 }

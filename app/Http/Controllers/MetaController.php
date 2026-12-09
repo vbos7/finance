@@ -33,7 +33,14 @@ class MetaController extends Controller
             'valor' => 'required|numeric|min:0',
         ]);
 
-        $record->update($data);
+        DB::transaction(function () use ($request, $record, $data) {
+            $record->update($data);
+
+            // O nome da meta aparece como "produto" nos aportes: acompanha a renomeação
+            $request->user()->investimentos()
+                ->where('meta_id', $record->id)
+                ->update(['produto' => $record->nome]);
+        });
 
         return back();
     }
@@ -54,6 +61,7 @@ class MetaController extends Controller
             : null;
 
         $base = [
+            'meta_id'    => $meta->id,
             'produto'    => $meta->nome,
             'empresa'    => '',
             'valor'      => $data['valor'],
@@ -94,9 +102,8 @@ class MetaController extends Controller
         // viram investimentos comuns (tipo "Outros") em vez de sumirem junto
         DB::transaction(function () use ($request, $meta) {
             $request->user()->investimentos()
-                ->where('tipo_ativo', 'Meta Financeira')
-                ->where('produto', $meta->nome)
-                ->update(['tipo_ativo' => 'Outros']);
+                ->where('meta_id', $meta->id)
+                ->update(['tipo_ativo' => 'Outros', 'meta_id' => null]);
 
             $meta->delete();
         });

@@ -8,13 +8,14 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Combobox, ComboboxContent, ComboboxEmpty, ComboboxInput, ComboboxItem, ComboboxList } from "@/components/ui/combobox";
 import { Spinner } from "@/components/ui/spinner";
 import CurrencyInput from "@/components/currency-input";
+import OptionCombobox, { type Opcao } from "@/components/option-combobox";
 
 export interface DespesaFormData {
     descricao: string;
-    categoria: string;
+    categoriaId: string;
     valor: string;
     data: string;
-    forma: string;
+    formaId: string;
     balanco: string;
     parcelas: string;
     dataLimite: string;
@@ -28,19 +29,16 @@ interface Props {
     copyData?: DespesaFormData;
     onDelete?: () => void;
     onCopy?: () => void;
-    categorias?: string[];
-    formas?: string[];
-    formasParcelaveis?: string[];
+    categorias: Opcao[];
+    formas: Opcao[];
     loading?: boolean;
 }
 
-const CATEGORIAS_DEFAULT = ["Casa", "Assinaturas", "Transporte", "Farmácia e Saúde", "Mercado", "Alimentação", "Entretenimento", "Shopping", "Utilidades", "Outros"];
-const FORMAS_DEFAULT = ["Pix", "Boleto", "Dinheiro", "Cartão de Débito", "Cartão de Crédito Itaú", "Cartão de Crédito Nubank", "Cartão de Crédito Nubank PJ"];
 const PARCELAS = ["1x", "2x", "3x", "4x", "5x", "6x", "7x", "8x", "9x", "10x", "11x", "12x"];
 
 const MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
 
-const empty: DespesaFormData = { descricao: "", categoria: "", valor: "", data: "", forma: "", balanco: "", parcelas: "1", dataLimite: "" };
+const empty: DespesaFormData = { descricao: "", categoriaId: "", valor: "", data: "", formaId: "", balanco: "", parcelas: "1", dataLimite: "" };
 
 const inputCls = "w-full h-9 px-3 rounded-md border border-zinc-200 text-sm text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-zinc-950/10 focus:border-zinc-400 bg-white";
 
@@ -78,7 +76,7 @@ function dateToBalanco(d: Date | undefined): string {
     return `${mm}/${d.getFullYear()}`;
 }
 
-export default function DespesaVariavelModal({ open, onClose, onSubmit, initialData, copyData, onDelete, onCopy, categorias, formas, formasParcelaveis, loading }: Props) {
+export default function DespesaVariavelModal({ open, onClose, onSubmit, initialData, copyData, onDelete, onCopy, categorias, formas, loading }: Props) {
     const [form, setForm] = useState<DespesaFormData>(empty);
     const sf = (k: keyof DespesaFormData, v: string) => setForm(p => ({ ...p, [k]: v }));
     const editing = !!initialData;
@@ -86,17 +84,16 @@ export default function DespesaVariavelModal({ open, onClose, onSubmit, initialD
     const [popBalanco, setPopBalanco] = useState(false);
     const [popDataLimite, setPopDataLimite] = useState(false);
 
-    // Formas parceláveis vêm do banco; sem a lista, cai no comportamento antigo (nome com "crédito")
-    const isParcelavel = formasParcelaveis
-        ? formasParcelaveis.includes(form.forma)
-        : form.forma.toLowerCase().includes("crédito");
-    const isAssinatura = form.categoria.toLowerCase().includes("assinatura");
+    // "Parcelável" é configurado em cada forma de pagamento
+    const isParcelavel = !!formas.find(f => String(f.id) === form.formaId)?.parcelavel;
+    const isAssinatura = (categorias.find(c => String(c.id) === form.categoriaId)?.nome ?? "").toLowerCase().includes("assinatura");
     const showParcelas = isParcelavel && !editing && !isAssinatura;
     const showDataLimite = isAssinatura && !editing;
 
     useEffect(() => {
         if (open) {
-            const init = initialData ?? copyData ?? empty;
+            // Nova despesa ou cópia: o balanço começa no mês atual; edição mantém o original
+            const init = initialData ?? { ...(copyData ?? empty), balanco: dateToBalanco(new Date()) };
             setForm({ ...init, parcelas: init.parcelas || "1" });
         }
     }, [open]);
@@ -116,19 +113,19 @@ export default function DespesaVariavelModal({ open, onClose, onSubmit, initialD
         if (!isParcelavel) {
             sf("parcelas", "1");
         }
-    }, [form.forma]);
+    }, [form.formaId]);
 
     // Reset dataLimite when categoria changes away from assinatura
     useEffect(() => {
         if (!isAssinatura) {
             sf("dataLimite", "");
         }
-    }, [form.categoria]);
+    }, [form.categoriaId]);
 
     const handleClose = () => { if (loading) return; setForm(empty); onClose(); };
 
     const handleSubmit = () => {
-        if (!form.descricao || !form.valor || !form.balanco) return;
+        if (!form.descricao || !form.categoriaId || !form.valor || !form.balanco) return;
         onSubmit(form);
     };
 
@@ -152,15 +149,7 @@ export default function DespesaVariavelModal({ open, onClose, onSubmit, initialD
                     <div className="grid grid-cols-2 gap-3">
                         <div className="space-y-1.5">
                             <label className="block text-sm font-medium text-zinc-700">Categoria</label>
-                            <Combobox items={categorias ?? CATEGORIAS_DEFAULT} value={form.categoria || null} onValueChange={val => sf("categoria", val ?? "")}>
-                                <ComboboxInput placeholder="Selecione..." className="w-full" />
-                                <ComboboxContent>
-                                    <ComboboxEmpty>Nenhum item encontrado.</ComboboxEmpty>
-                                    <ComboboxList>
-                                        {item => <ComboboxItem key={item} value={item}>{item}</ComboboxItem>}
-                                    </ComboboxList>
-                                </ComboboxContent>
-                            </Combobox>
+                            <OptionCombobox options={categorias} value={form.categoriaId} onChange={v => sf("categoriaId", v)} emptyText="Nenhuma categoria cadastrada." />
                         </div>
                         <div className="space-y-1.5">
                             <label className="block text-sm font-medium text-zinc-700">Valor (R$)</label>
@@ -191,15 +180,7 @@ export default function DespesaVariavelModal({ open, onClose, onSubmit, initialD
                         </div>
                         <div className="space-y-1.5">
                             <label className="block text-sm font-medium text-zinc-700">Forma de Pagamento</label>
-                            <Combobox items={formas ?? FORMAS_DEFAULT} value={form.forma || null} onValueChange={val => sf("forma", val ?? "")}>
-                                <ComboboxInput placeholder="Selecione..." className="w-full" />
-                                <ComboboxContent>
-                                    <ComboboxEmpty>Nenhum item encontrado.</ComboboxEmpty>
-                                    <ComboboxList>
-                                        {item => <ComboboxItem key={item} value={item}>{item}</ComboboxItem>}
-                                    </ComboboxList>
-                                </ComboboxContent>
-                            </Combobox>
+                            <OptionCombobox options={formas} value={form.formaId} onChange={v => sf("formaId", v)} emptyText="Nenhuma forma de pagamento cadastrada." />
                         </div>
                     </div>
                     <div className={`grid gap-3 ${showParcelas || showDataLimite ? "grid-cols-2" : "grid-cols-1"}`}>

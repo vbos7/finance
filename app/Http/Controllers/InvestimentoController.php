@@ -66,7 +66,7 @@ class InvestimentoController extends Controller
 
     public function update(Request $request, int $id): RedirectResponse
     {
-        $camposDeGrupo = ['produto', 'empresa', 'valor', 'quantidade', 'tipo_ativo', 'provento', 'frequencia'];
+        $camposDeGrupo = ['meta_id', 'produto', 'empresa', 'valor', 'quantidade', 'tipo_ativo', 'provento', 'frequencia'];
 
         // Edição pela aba "Meta Financeira": o registro vira (ou continua) um aporte na meta
         if ($request->filled('metaId')) {
@@ -79,6 +79,7 @@ class InvestimentoController extends Controller
             $meta = $request->user()->metas()->findOrFail($data['metaId']);
 
             $this->updateWithScope($request, $request->user()->investimentos(), $id, [
+                'meta_id'    => $meta->id,
                 'produto'    => $meta->nome,
                 'empresa'    => '',
                 'valor'      => $data['valor'],
@@ -104,6 +105,7 @@ class InvestimentoController extends Controller
         ]);
 
         $this->updateWithScope($request, $request->user()->investimentos(), $id, [
+            'meta_id'    => null,
             'produto'    => $data['produto'],
             'empresa'    => $data['empresa'],
             'valor'      => $data['valor'],

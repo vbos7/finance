@@ -16,19 +16,19 @@ test('store creates a despesa variavel', function () {
 
     $this->actingAs($user)
         ->post(route('despesas-variaveis.store'), [
-            'descricao' => 'Supermercado',
-            'categoria' => 'Mercado',
-            'valor'     => 350,
-            'data'      => '10/01/2026',
-            'forma'     => 'Cartão de Crédito',
-            'balanco'   => '01/2026',
+            'descricao'   => 'Supermercado',
+            'categoriaId' => categoriaId($user, 'Mercado'),
+            'valor'       => 350,
+            'data'        => '10/01/2026',
+            'formaId'     => formaId($user, 'Cartão de Crédito'),
+            'balanco'     => '01/2026',
         ])
         ->assertRedirect();
 
     $despesa = $user->despesasVariaveis()->first();
     expect($despesa)->not->toBeNull();
     expect($despesa->descricao)->toBe('Supermercado');
-    expect($despesa->categoria)->toBe('Mercado');
+    expect($despesa->categoria->nome)->toBe('Mercado');
     expect($despesa->data->format('Y-m-d'))->toBe('2026-01-10');
     expect($despesa->balanco->format('Y-m-d'))->toBe('2026-01-01');
 });
@@ -38,13 +38,13 @@ test('store with recurrence (assinatura) creates monthly records', function () {
 
     $this->actingAs($user)
         ->post(route('despesas-variaveis.store'), [
-            'descricao'  => 'Netflix',
-            'categoria'  => 'Assinaturas',
-            'valor'      => 45,
-            'data'       => '12/01/2026',
-            'forma'      => 'Cartão de Crédito',
-            'balanco'    => '02/2026',
-            'dataLimite' => '06/2026',
+            'descricao'   => 'Netflix',
+            'categoriaId' => categoriaId($user, 'Assinaturas'),
+            'valor'       => 45,
+            'data'        => '12/01/2026',
+            'formaId'     => formaId($user, 'Cartão de Crédito'),
+            'balanco'     => '02/2026',
+            'dataLimite'  => '06/2026',
         ])
         ->assertRedirect();
 
@@ -66,13 +66,13 @@ test('store with parcelas creates installment records', function () {
 
     $this->actingAs($user)
         ->post(route('despesas-variaveis.store'), [
-            'descricao' => 'Notebook',
-            'categoria' => 'Shopping',
-            'valor'     => 3000,
-            'data'      => '15/01/2026',
-            'forma'     => 'Cartão de Crédito',
-            'balanco'   => '01/2026',
-            'parcelas'  => 3,
+            'descricao'   => 'Notebook',
+            'categoriaId' => categoriaId($user, 'Shopping'),
+            'valor'       => 3000,
+            'data'        => '15/01/2026',
+            'formaId'     => formaId($user, 'Cartão de Crédito'),
+            'balanco'     => '01/2026',
+            'parcelas'    => 3,
         ])
         ->assertRedirect();
 
@@ -91,22 +91,22 @@ test('store with parcelas creates installment records', function () {
 test('update modifies a despesa variavel', function () {
     $user    = User::factory()->create();
     $despesa = $user->despesasVariaveis()->create([
-        'descricao' => 'Supermercado',
-        'categoria' => 'Mercado',
-        'valor'     => 350,
-        'data'      => '2026-01-10',
-        'forma'     => 'Pix',
-        'balanco'   => '2026-01-01',
+        'descricao'          => 'Supermercado',
+        'categoria_id'       => categoriaId($user, 'Mercado'),
+        'valor'              => 350,
+        'data'               => '2026-01-10',
+        'forma_pagamento_id' => formaId($user, 'Pix'),
+        'balanco'            => '2026-01-01',
     ]);
 
     $this->actingAs($user)
         ->put(route('despesas-variaveis.update', $despesa->id), [
-            'descricao' => 'Supermercado Atualizado',
-            'categoria' => 'Mercado',
-            'valor'     => 400,
-            'data'      => '12/01/2026',
-            'forma'     => 'Cartão de Débito',
-            'balanco'   => '01/2026',
+            'descricao'   => 'Supermercado Atualizado',
+            'categoriaId' => categoriaId($user, 'Mercado'),
+            'valor'       => 400,
+            'data'        => '12/01/2026',
+            'formaId'     => formaId($user, 'Cartão de Débito'),
+            'balanco'     => '01/2026',
         ])
         ->assertRedirect();
 
@@ -118,11 +118,11 @@ test('update modifies a despesa variavel', function () {
 test('destroy deletes a despesa variavel', function () {
     $user    = User::factory()->create();
     $despesa = $user->despesasVariaveis()->create([
-        'descricao' => 'Supermercado',
-        'categoria' => 'Mercado',
-        'valor'     => 350,
-        'data'      => '2026-01-10',
-        'balanco'   => '2026-01-01',
+        'descricao'    => 'Supermercado',
+        'categoria_id' => categoriaId($user, 'Mercado'),
+        'valor'        => 350,
+        'data'         => '2026-01-10',
+        'balanco'      => '2026-01-01',
     ]);
 
     $this->actingAs($user)
@@ -136,21 +136,21 @@ test('user cannot access another user despesa variavel', function () {
     $user1   = User::factory()->create();
     $user2   = User::factory()->create();
     $despesa = $user1->despesasVariaveis()->create([
-        'descricao' => 'Supermercado',
-        'categoria' => 'Mercado',
-        'valor'     => 350,
-        'data'      => '2026-01-10',
-        'balanco'   => '2026-01-01',
+        'descricao'    => 'Supermercado',
+        'categoria_id' => categoriaId($user1, 'Mercado'),
+        'valor'        => 350,
+        'data'         => '2026-01-10',
+        'balanco'      => '2026-01-01',
     ]);
 
     $this->actingAs($user2)
         ->put(route('despesas-variaveis.update', $despesa->id), [
-            'descricao' => 'Hack',
-            'categoria' => 'Hack',
-            'valor'     => 1,
-            'data'      => '10/01/2026',
-            'forma'     => 'Pix',
-            'balanco'   => '01/2026',
+            'descricao'   => 'Hack',
+            'categoriaId' => categoriaId($user2, 'Hack'),
+            'valor'       => 1,
+            'data'        => '10/01/2026',
+            'formaId'     => formaId($user2, 'Pix'),
+            'balanco'     => '01/2026',
         ])
         ->assertNotFound();
 
@@ -164,7 +164,7 @@ test('store validates required fields', function () {
 
     $this->actingAs($user)
         ->post(route('despesas-variaveis.store'), [])
-        ->assertSessionHasErrors(['descricao', 'categoria', 'valor', 'data', 'balanco']);
+        ->assertSessionHasErrors(['descricao', 'categoriaId', 'valor', 'data', 'balanco']);
 });
 
 test('store rejects malformed dates', function () {
@@ -172,12 +172,12 @@ test('store rejects malformed dates', function () {
 
     $this->actingAs($user)
         ->post(route('despesas-variaveis.store'), [
-            'descricao'  => 'Supermercado',
-            'categoria'  => 'Mercado',
-            'valor'      => 350,
-            'data'       => '2026-01-10',
-            'balanco'    => 'janeiro',
-            'dataLimite' => '32/13',
+            'descricao'   => 'Supermercado',
+            'categoriaId' => categoriaId($user, 'Mercado'),
+            'valor'       => 350,
+            'data'        => '2026-01-10',
+            'balanco'     => 'janeiro',
+            'dataLimite'  => '32/13',
         ])
         ->assertSessionHasErrors(['data', 'balanco', 'dataLimite']);
 });
@@ -187,12 +187,12 @@ test('store rejects dataLimite beyond 60 months', function () {
 
     $this->actingAs($user)
         ->post(route('despesas-variaveis.store'), [
-            'descricao'  => 'Netflix',
-            'categoria'  => 'Assinaturas',
-            'valor'      => 45,
-            'data'       => '12/01/2026',
-            'balanco'    => '01/2026',
-            'dataLimite' => '01/2099',
+            'descricao'   => 'Netflix',
+            'categoriaId' => categoriaId($user, 'Assinaturas'),
+            'valor'       => 45,
+            'data'        => '12/01/2026',
+            'balanco'     => '01/2026',
+            'dataLimite'  => '01/2099',
         ])
         ->assertSessionHasErrors(['dataLimite']);
 
@@ -202,9 +202,9 @@ test('store rejects dataLimite beyond 60 months', function () {
 test('bulk destroy deletes selected despesas variaveis and ignores other users records', function () {
     $user   = User::factory()->create();
     $other  = User::factory()->create();
-    $d1     = $user->despesasVariaveis()->create(['descricao' => 'D1', 'categoria' => 'Mercado', 'valor' => 100, 'data' => '2026-01-05', 'balanco' => '2026-01-01']);
-    $d2     = $user->despesasVariaveis()->create(['descricao' => 'D2', 'categoria' => 'Mercado', 'valor' => 200, 'data' => '2026-01-06', 'balanco' => '2026-01-01']);
-    $alheio = $other->despesasVariaveis()->create(['descricao' => 'Alheio', 'categoria' => 'Mercado', 'valor' => 300, 'data' => '2026-01-07', 'balanco' => '2026-01-01']);
+    $d1     = $user->despesasVariaveis()->create(['descricao' => 'D1', 'categoria_id' => categoriaId($user, 'Mercado'), 'valor' => 100, 'data' => '2026-01-05', 'balanco' => '2026-01-01']);
+    $d2     = $user->despesasVariaveis()->create(['descricao' => 'D2', 'categoria_id' => categoriaId($user, 'Mercado'), 'valor' => 200, 'data' => '2026-01-06', 'balanco' => '2026-01-01']);
+    $alheio = $other->despesasVariaveis()->create(['descricao' => 'Alheio', 'categoria_id' => categoriaId($other, 'Mercado'), 'valor' => 300, 'data' => '2026-01-07', 'balanco' => '2026-01-01']);
 
     $this->actingAs($user)
         ->delete(route('despesas-variaveis.bulk-destroy'), ['ids' => [$d1->id, $d2->id, $alheio->id]])

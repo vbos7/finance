@@ -8,15 +8,16 @@ import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover
 import { Combobox, ComboboxContent, ComboboxEmpty, ComboboxInput, ComboboxItem, ComboboxList } from "@/components/ui/combobox";
 import { Spinner } from "@/components/ui/spinner";
 import CurrencyInput from "@/components/currency-input";
+import OptionCombobox, { type Opcao } from "@/components/option-combobox";
 
 export interface DespesaFixaFormData {
     descricao: string;
-    categoria: string;
+    categoriaId: string;
     valor: string;
     vencimento: string;
     status: string;
     dataPgto: string;
-    forma: string;
+    formaId: string;
     dataLimite: string;
 }
 
@@ -28,17 +29,15 @@ interface Props {
     copyData?: DespesaFixaFormData;
     onDelete?: () => void;
     onCopy?: () => void;
-    categorias?: string[];
-    formas?: string[];
+    categorias: Opcao[];
+    formas: Opcao[];
     loading?: boolean;
 }
 
-const CATEGORIAS_DEFAULT = ["Casa", "Assinaturas", "Transporte", "Farmácia e Saúde", "Mercado", "Alimentação", "Entretenimento", "Shopping", "Utilidades", "Outros"];
-const FORMAS_DEFAULT = ["Pix", "Boleto", "Dinheiro", "Cartão de Débito", "Cartão de Crédito Itaú", "Cartão de Crédito Nubank", "Cartão de Crédito Nubank PJ"];
 const STATUS = ["Pago", "Pendente"];
 const MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
 
-const empty: DespesaFixaFormData = { descricao: "", categoria: "", valor: "", vencimento: "", status: "", dataPgto: "", forma: "", dataLimite: "" };
+const empty: DespesaFixaFormData = { descricao: "", categoriaId: "", valor: "", vencimento: "", status: "", dataPgto: "", formaId: "", dataLimite: "" };
 
 const inputCls = "w-full h-9 px-3 rounded-md border border-zinc-200 text-sm text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-zinc-950/10 focus:border-zinc-400 bg-white";
 
@@ -86,7 +85,7 @@ export default function DespesaFixaModal({ open, onClose, onSubmit, initialData,
     const handleClose = () => { if (loading) return; setForm(empty); setRecorrente(false); onClose(); };
 
     const handleSubmit = () => {
-        if (!form.descricao || !form.valor || !form.vencimento) return;
+        if (!form.descricao || !form.categoriaId || !form.valor || !form.vencimento) return;
         onSubmit(form);
     };
 
@@ -110,15 +109,7 @@ export default function DespesaFixaModal({ open, onClose, onSubmit, initialData,
                     <div className="grid grid-cols-2 gap-3">
                         <div className="space-y-1.5">
                             <label className="block text-sm font-medium text-zinc-700">Categoria</label>
-                            <Combobox items={categorias ?? CATEGORIAS_DEFAULT} value={form.categoria || null} onValueChange={val => sf("categoria", val ?? "")}>
-                                <ComboboxInput placeholder="Selecione..." className="w-full" />
-                                <ComboboxContent>
-                                    <ComboboxEmpty>Nenhum item encontrado.</ComboboxEmpty>
-                                    <ComboboxList>
-                                        {item => <ComboboxItem key={item} value={item}>{item}</ComboboxItem>}
-                                    </ComboboxList>
-                                </ComboboxContent>
-                            </Combobox>
+                            <OptionCombobox options={categorias} value={form.categoriaId} onChange={v => sf("categoriaId", v)} emptyText="Nenhuma categoria cadastrada." />
                         </div>
                         <div className="space-y-1.5">
                             <label className="block text-sm font-medium text-zinc-700">Valor (R$)</label>
@@ -184,15 +175,7 @@ export default function DespesaFixaModal({ open, onClose, onSubmit, initialData,
                         </div>
                         <div className="space-y-1.5">
                             <label className="block text-sm font-medium text-zinc-700">Forma de Pagamento</label>
-                            <Combobox items={formas ?? FORMAS_DEFAULT} value={form.forma || null} onValueChange={val => sf("forma", val ?? "")}>
-                                <ComboboxInput placeholder="Selecione..." className="w-full" />
-                                <ComboboxContent>
-                                    <ComboboxEmpty>Nenhum item encontrado.</ComboboxEmpty>
-                                    <ComboboxList>
-                                        {item => <ComboboxItem key={item} value={item}>{item}</ComboboxItem>}
-                                    </ComboboxList>
-                                </ComboboxContent>
-                            </Combobox>
+                            <OptionCombobox options={formas} value={form.formaId} onChange={v => sf("formaId", v)} emptyText="Nenhuma forma de pagamento cadastrada." />
                         </div>
                     </div>
                     {!editing && recorrente && (

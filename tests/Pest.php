@@ -45,3 +45,22 @@ function something()
 {
     // ..
 }
+
+/**
+ * Ids dos cadastros do usuário (criados se ainda não existirem), para montar
+ * lançamentos, que guardam a chave estrangeira em vez do nome.
+ */
+function categoriaId(App\Models\User $user, string $nome): int
+{
+    return $user->categorias()->firstOrCreate(['nome' => $nome])->id;
+}
+
+function formaId(App\Models\User $user, string $nome): int
+{
+    return $user->formasPagamento()->firstOrCreate(['nome' => $nome])->id;
+}
+
+function fonteId(App\Models\User $user, string $nome): int
+{
+    return $user->fontesRenda()->firstOrCreate(['nome' => $nome])->id;
+}

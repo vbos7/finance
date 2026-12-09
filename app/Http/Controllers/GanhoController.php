@@ -6,7 +6,7 @@ use App\Concerns\HandlesGroupedRecords;
 use Carbon\Carbon;
 use Illuminate\Http\{RedirectResponse, Request};
 use Illuminate\Support\Str;
-use Illuminate\Validation\ValidationException;
+use Illuminate\Validation\{Rule, ValidationException};
 
 class GanhoController extends Controller
 {
@@ -16,7 +16,7 @@ class GanhoController extends Controller
     {
         $data = $request->validate([
             'descricao'  => 'required|string|max:255',
-            'fonte'      => 'required|string|max:255',
+            'fonteId'    => ['required', 'integer', Rule::exists('fontes_renda', 'id')->where('user_id', $request->user()->id)],
             'data'       => 'required|string|date_format:d/m/Y',
             'valor'      => 'required|numeric|min:0',
             'dataLimite' => 'nullable|string|date_format:m/Y',
@@ -27,7 +27,8 @@ class GanhoController extends Controller
             ? Carbon::createFromFormat('m/Y', $data['dataLimite'])->startOfMonth()
             : null;
 
-        unset($data['dataLimite']);
+        $data['fonte_renda_id'] = $data['fonteId'];
+        unset($data['dataLimite'], $data['fonteId']);
         $data['data'] = $dataGanho->toDateString();
 
         if ($dataLimite && $dataGanho->copy()->startOfMonth()->diffInMonths($dataLimite) > 60) {
@@ -56,14 +57,16 @@ class GanhoController extends Controller
     {
         $data = $request->validate([
             'descricao' => 'required|string|max:255',
-            'fonte'     => 'required|string|max:255',
+            'fonteId'   => ['required', 'integer', Rule::exists('fontes_renda', 'id')->where('user_id', $request->user()->id)],
             'data'      => 'required|string|date_format:d/m/Y',
             'valor'     => 'required|numeric|min:0',
         ]);
 
-        $data['data'] = Carbon::createFromFormat('d/m/Y', $data['data'])->toDateString();
+        $data['data']           = Carbon::createFromFormat('d/m/Y', $data['data'])->toDateString();
+        $data['fonte_renda_id'] = $data['fonteId'];
+        unset($data['fonteId']);
 
-        $this->updateWithScope($request, $request->user()->ganhos(), $id, $data, ['descricao', 'fonte', 'valor']);
+        $this->updateWithScope($request, $request->user()->ganhos(), $id, $data, ['descricao', 'fonte_renda_id', 'valor']);
 
         return back();
     }

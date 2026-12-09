@@ -51,6 +51,27 @@ test('update modifies a meta', function () {
     expect($meta->valor)->toBe('60000.00');
 });
 
+test('renaming a meta keeps its contributions linked and counted', function () {
+    $user = User::factory()->create();
+    $meta = $user->metas()->create(['nome' => 'Viagem', 'icone' => 'Plane', 'valor' => 10000]);
+
+    $this->actingAs($user)->post(route('metas.investir', $meta->id), ['valor' => 400, 'data' => '10/01/2026']);
+
+    $this->actingAs($user)
+        ->put(route('metas.update', $meta->id), ['nome' => 'Viagem Japão', 'icone' => 'Plane', 'valor' => 10000])
+        ->assertRedirect();
+
+    $aporte = $user->investimentos()->sole();
+    expect($aporte->meta_id)->toBe($meta->id);
+    expect($aporte->produto)->toBe('Viagem Japão');
+
+    $this->actingAs($user)
+        ->get(route('home', ['ano' => 2026]))
+        ->assertInertia(fn ($page) => $page
+            ->where('metas.0.nome', 'Viagem Japão')
+            ->where('metas.0.investido', 400));
+});
+
 test('destroy deletes a meta', function () {
     $user = User::factory()->create();
     $meta = $user->metas()->create([

@@ -17,7 +17,7 @@ test('store creates a ganho', function () {
     $this->actingAs($user)
         ->post(route('ganhos.store'), [
             'descricao' => 'Salário',
-            'fonte'     => 'Trabalho',
+            'fonteId'   => fonteId($user, 'Trabalho'),
             'data'      => '15/01/2026',
             'valor'     => 5000,
         ])
@@ -26,7 +26,7 @@ test('store creates a ganho', function () {
     $ganho = $user->ganhos()->first();
     expect($ganho)->not->toBeNull();
     expect($ganho->descricao)->toBe('Salário');
-    expect($ganho->fonte)->toBe('Trabalho');
+    expect($ganho->fonteRenda->nome)->toBe('Trabalho');
     expect($ganho->data->format('Y-m-d'))->toBe('2026-01-15');
     expect($ganho->valor)->toBe('5000.00');
 });
@@ -37,7 +37,7 @@ test('store with recurrence creates monthly records', function () {
     $this->actingAs($user)
         ->post(route('ganhos.store'), [
             'descricao'  => 'Salário',
-            'fonte'      => 'Trabalho',
+            'fonteId'    => fonteId($user, 'Trabalho'),
             'data'       => '10/01/2026',
             'valor'      => 5000,
             'dataLimite' => '04/2026',
@@ -59,7 +59,7 @@ test('store without dataLimite creates single record', function () {
     $this->actingAs($user)
         ->post(route('ganhos.store'), [
             'descricao' => 'Freelance',
-            'fonte'     => 'Freelance',
+            'fonteId'   => fonteId($user, 'Freelance'),
             'data'      => '20/03/2026',
             'valor'     => 1500,
         ])
@@ -71,16 +71,16 @@ test('store without dataLimite creates single record', function () {
 test('update modifies a ganho', function () {
     $user  = User::factory()->create();
     $ganho = $user->ganhos()->create([
-        'descricao' => 'Salário',
-        'fonte'     => 'Trabalho',
-        'data'      => '2026-01-15',
-        'valor'     => 5000,
+        'descricao'      => 'Salário',
+        'fonte_renda_id' => fonteId($user, 'Trabalho'),
+        'data'           => '2026-01-15',
+        'valor'          => 5000,
     ]);
 
     $this->actingAs($user)
         ->put(route('ganhos.update', $ganho->id), [
             'descricao' => 'Salário Atualizado',
-            'fonte'     => 'Trabalho',
+            'fonteId'   => fonteId($user, 'Trabalho'),
             'data'      => '20/01/2026',
             'valor'     => 6000,
         ])
@@ -95,10 +95,10 @@ test('update modifies a ganho', function () {
 test('destroy deletes a ganho', function () {
     $user  = User::factory()->create();
     $ganho = $user->ganhos()->create([
-        'descricao' => 'Salário',
-        'fonte'     => 'Trabalho',
-        'data'      => '2026-01-15',
-        'valor'     => 5000,
+        'descricao'      => 'Salário',
+        'fonte_renda_id' => fonteId($user, 'Trabalho'),
+        'data'           => '2026-01-15',
+        'valor'          => 5000,
     ]);
 
     $this->actingAs($user)
@@ -112,16 +112,16 @@ test('user cannot access another user ganho', function () {
     $user1 = User::factory()->create();
     $user2 = User::factory()->create();
     $ganho = $user1->ganhos()->create([
-        'descricao' => 'Salário',
-        'fonte'     => 'Trabalho',
-        'data'      => '2026-01-15',
-        'valor'     => 5000,
+        'descricao'      => 'Salário',
+        'fonte_renda_id' => fonteId($user1, 'Trabalho'),
+        'data'           => '2026-01-15',
+        'valor'          => 5000,
     ]);
 
     $this->actingAs($user2)
         ->put(route('ganhos.update', $ganho->id), [
             'descricao' => 'Hack',
-            'fonte'     => 'Hack',
+            'fonteId'   => fonteId($user2, 'Hack'),
             'data'      => '15/01/2026',
             'valor'     => 9999,
         ])
@@ -137,15 +137,15 @@ test('store validates required fields', function () {
 
     $this->actingAs($user)
         ->post(route('ganhos.store'), [])
-        ->assertSessionHasErrors(['descricao', 'fonte', 'data', 'valor']);
+        ->assertSessionHasErrors(['descricao', 'fonteId', 'data', 'valor']);
 });
 
 test('bulk destroy deletes selected ganhos and ignores other users records', function () {
     $user   = User::factory()->create();
     $other  = User::factory()->create();
-    $g1     = $user->ganhos()->create(['descricao' => 'G1', 'fonte' => 'Salário', 'data' => '2026-01-05', 'valor' => 100]);
-    $g2     = $user->ganhos()->create(['descricao' => 'G2', 'fonte' => 'Salário', 'data' => '2026-01-06', 'valor' => 200]);
-    $alheio = $other->ganhos()->create(['descricao' => 'Alheio', 'fonte' => 'Salário', 'data' => '2026-01-07', 'valor' => 300]);
+    $g1     = $user->ganhos()->create(['descricao' => 'G1', 'fonte_renda_id' => fonteId($user, 'Salário'), 'data' => '2026-01-05', 'valor' => 100]);
+    $g2     = $user->ganhos()->create(['descricao' => 'G2', 'fonte_renda_id' => fonteId($user, 'Salário'), 'data' => '2026-01-06', 'valor' => 200]);
+    $alheio = $other->ganhos()->create(['descricao' => 'Alheio', 'fonte_renda_id' => fonteId($other, 'Salário'), 'data' => '2026-01-07', 'valor' => 300]);
 
     $this->actingAs($user)
         ->delete(route('ganhos.bulk-destroy'), ['ids' => [$g1->id, $g2->id, $alheio->id]])
