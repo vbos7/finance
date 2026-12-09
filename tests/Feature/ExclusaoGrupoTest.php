@@ -9,8 +9,8 @@ uses(RefreshDatabase::class);
 test('destroy sem escopo remove apenas o registro do grupo', function () {
     $user  = User::factory()->create();
     $grupo = (string) Str::uuid();
-    $g1    = $user->ganhos()->create(['descricao' => 'Salário', 'fonte' => 'Salário', 'data' => '2026-01-05', 'valor' => 100, 'grupo_id' => $grupo]);
-    $user->ganhos()->create(['descricao' => 'Salário', 'fonte' => 'Salário', 'data' => '2026-02-05', 'valor' => 100, 'grupo_id' => $grupo]);
+    $g1    = $user->ganhos()->create(['descricao' => 'Salário', 'fonte_renda_id' => fonteId($user, 'Salário'), 'data' => '2026-01-05', 'valor' => 100, 'grupo_id' => $grupo]);
+    $user->ganhos()->create(['descricao' => 'Salário', 'fonte_renda_id' => fonteId($user, 'Salário'), 'data' => '2026-02-05', 'valor' => 100, 'grupo_id' => $grupo]);
 
     $this->actingAs($user)
         ->delete(route('ganhos.destroy', $g1->id))
@@ -22,9 +22,9 @@ test('destroy sem escopo remove apenas o registro do grupo', function () {
 test('destroy com escopo grupo remove todos os ganhos vinculados', function () {
     $user  = User::factory()->create();
     $grupo = (string) Str::uuid();
-    $g1    = $user->ganhos()->create(['descricao' => 'Salário', 'fonte' => 'Salário', 'data' => '2026-01-05', 'valor' => 100, 'grupo_id' => $grupo]);
-    $user->ganhos()->create(['descricao' => 'Salário', 'fonte' => 'Salário', 'data' => '2026-02-05', 'valor' => 100, 'grupo_id' => $grupo]);
-    $avulso = $user->ganhos()->create(['descricao' => 'Bônus', 'fonte' => 'Salário', 'data' => '2026-03-05', 'valor' => 500]);
+    $g1    = $user->ganhos()->create(['descricao' => 'Salário', 'fonte_renda_id' => fonteId($user, 'Salário'), 'data' => '2026-01-05', 'valor' => 100, 'grupo_id' => $grupo]);
+    $user->ganhos()->create(['descricao' => 'Salário', 'fonte_renda_id' => fonteId($user, 'Salário'), 'data' => '2026-02-05', 'valor' => 100, 'grupo_id' => $grupo]);
+    $avulso = $user->ganhos()->create(['descricao' => 'Bônus', 'fonte_renda_id' => fonteId($user, 'Salário'), 'data' => '2026-03-05', 'valor' => 500]);
 
     $this->actingAs($user)
         ->delete(route('ganhos.destroy', $g1->id), ['escopo' => 'grupo'])
@@ -37,9 +37,9 @@ test('escopo grupo nao afeta grupos de outro usuario', function () {
     $user  = User::factory()->create();
     $other = User::factory()->create();
     $grupo = (string) Str::uuid();
-    $meu   = $user->ganhos()->create(['descricao' => 'Salário', 'fonte' => 'Salário', 'data' => '2026-01-05', 'valor' => 100, 'grupo_id' => $grupo]);
+    $meu   = $user->ganhos()->create(['descricao' => 'Salário', 'fonte_renda_id' => fonteId($user, 'Salário'), 'data' => '2026-01-05', 'valor' => 100, 'grupo_id' => $grupo]);
     // Mesmo grupo_id, outro dono: não pode ser afetado
-    $alheio = $other->ganhos()->create(['descricao' => 'Salário', 'fonte' => 'Salário', 'data' => '2026-01-05', 'valor' => 100, 'grupo_id' => $grupo]);
+    $alheio = $other->ganhos()->create(['descricao' => 'Salário', 'fonte_renda_id' => fonteId($other, 'Salário'), 'data' => '2026-01-05', 'valor' => 100, 'grupo_id' => $grupo]);
 
     $this->actingAs($user)
         ->delete(route('ganhos.destroy', $meu->id), ['escopo' => 'grupo'])
@@ -51,8 +51,8 @@ test('escopo grupo nao afeta grupos de outro usuario', function () {
 
 test('escopo grupo em registro sem grupo remove apenas ele', function () {
     $user  = User::factory()->create();
-    $ganho = $user->ganhos()->create(['descricao' => 'Bônus', 'fonte' => 'Salário', 'data' => '2026-01-05', 'valor' => 500]);
-    $outro = $user->ganhos()->create(['descricao' => 'Extra', 'fonte' => 'Salário', 'data' => '2026-02-05', 'valor' => 300]);
+    $ganho = $user->ganhos()->create(['descricao' => 'Bônus', 'fonte_renda_id' => fonteId($user, 'Salário'), 'data' => '2026-01-05', 'valor' => 500]);
+    $outro = $user->ganhos()->create(['descricao' => 'Extra', 'fonte_renda_id' => fonteId($user, 'Salário'), 'data' => '2026-02-05', 'valor' => 300]);
 
     $this->actingAs($user)
         ->delete(route('ganhos.destroy', $ganho->id), ['escopo' => 'grupo'])
@@ -63,7 +63,7 @@ test('escopo grupo em registro sem grupo remove apenas ele', function () {
 
 test('escopo invalido e rejeitado', function () {
     $user  = User::factory()->create();
-    $ganho = $user->ganhos()->create(['descricao' => 'Bônus', 'fonte' => 'Salário', 'data' => '2026-01-05', 'valor' => 500]);
+    $ganho = $user->ganhos()->create(['descricao' => 'Bônus', 'fonte_renda_id' => fonteId($user, 'Salário'), 'data' => '2026-01-05', 'valor' => 500]);
 
     $this->actingAs($user)
         ->delete(route('ganhos.destroy', $ganho->id), ['escopo' => 'tudo'])
@@ -76,12 +76,12 @@ test('escopo grupo remove despesas fixas recorrentes vinculadas', function () {
     $user = User::factory()->create();
 
     $this->actingAs($user)->post(route('despesas-fixas.store'), [
-        'descricao'  => 'Aluguel',
-        'categoria'  => 'Casa',
-        'valor'      => 2000,
-        'vencimento' => '10/01/2026',
-        'status'     => 'Pendente',
-        'dataLimite' => '04/2026',
+        'descricao'   => 'Aluguel',
+        'categoriaId' => categoriaId($user, 'Casa'),
+        'valor'       => 2000,
+        'vencimento'  => '10/01/2026',
+        'status'      => 'Pendente',
+        'dataLimite'  => '04/2026',
     ]);
 
     $primeira = $user->despesasFixas()->orderBy('vencimento')->first();
@@ -97,13 +97,13 @@ test('escopo grupo remove parcelas vinculadas de despesa variavel', function () 
     $user = User::factory()->create();
 
     $this->actingAs($user)->post(route('despesas-variaveis.store'), [
-        'descricao' => 'Notebook',
-        'categoria' => 'Shopping',
-        'valor'     => 3000,
-        'data'      => '15/01/2026',
-        'forma'     => 'Cartão de Crédito',
-        'balanco'   => '01/2026',
-        'parcelas'  => 3,
+        'descricao'   => 'Notebook',
+        'categoriaId' => categoriaId($user, 'Shopping'),
+        'valor'       => 3000,
+        'data'        => '15/01/2026',
+        'formaId'     => formaId($user, 'Cartão de Crédito'),
+        'balanco'     => '01/2026',
+        'parcelas'    => 3,
     ]);
 
     $parcela = $user->despesasVariaveis()->orderBy('balanco')->first();
@@ -120,12 +120,12 @@ test('escopo grupo remove assinatura vinculada de despesa variavel', function ()
     $user = User::factory()->create();
 
     $this->actingAs($user)->post(route('despesas-variaveis.store'), [
-        'descricao'  => 'Netflix',
-        'categoria'  => 'Assinaturas',
-        'valor'      => 45,
-        'data'       => '12/01/2026',
-        'balanco'    => '01/2026',
-        'dataLimite' => '04/2026',
+        'descricao'   => 'Netflix',
+        'categoriaId' => categoriaId($user, 'Assinaturas'),
+        'valor'       => 45,
+        'data'        => '12/01/2026',
+        'balanco'     => '01/2026',
+        'dataLimite'  => '04/2026',
     ]);
 
     $assinatura = $user->despesasVariaveis()->orderBy('balanco')->first();
@@ -188,7 +188,7 @@ test('home expoe grupoId e grupoTotal contando todos os anos', function () {
     // Recorrência que atravessa o ano: 3 registros, sendo 1 em 2027
     $this->actingAs($user)->post(route('ganhos.store'), [
         'descricao'  => 'Salário',
-        'fonte'      => 'Salário',
+        'fonteId'    => fonteId($user, 'Salário'),
         'data'       => '05/11/2026',
         'valor'      => 5000,
         'dataLimite' => '01/2027',
@@ -204,7 +204,7 @@ test('home expoe grupoId e grupoTotal contando todos os anos', function () {
 
 test('lancamento avulso vem com grupoTotal 1 e grupoId nulo', function () {
     $user = User::factory()->create();
-    $user->ganhos()->create(['descricao' => 'Bônus', 'fonte' => 'Salário', 'data' => '2026-01-05', 'valor' => 500]);
+    $user->ganhos()->create(['descricao' => 'Bônus', 'fonte_renda_id' => fonteId($user, 'Salário'), 'data' => '2026-01-05', 'valor' => 500]);
 
     $this->actingAs($user)
         ->get(route('home', ['ano' => 2026]))
@@ -218,7 +218,7 @@ test('update com escopo grupo replica campos alterados e preserva datas', functi
 
     $this->actingAs($user)->post(route('ganhos.store'), [
         'descricao'  => 'Salário',
-        'fonte'      => 'Salário',
+        'fonteId'    => fonteId($user, 'Salário'),
         'data'       => '05/01/2026',
         'valor'      => 5000,
         'dataLimite' => '03/2026',
@@ -229,7 +229,7 @@ test('update com escopo grupo replica campos alterados e preserva datas', functi
     $this->actingAs($user)
         ->put(route('ganhos.update', $primeiro->id), [
             'descricao' => 'Salário Reajustado',
-            'fonte'     => 'Salário',
+            'fonteId'   => fonteId($user, 'Salário'),
             'data'      => '07/01/2026',
             'valor'     => 5500,
             'escopo'    => 'grupo',
@@ -250,7 +250,7 @@ test('update sem escopo altera apenas o registro editado', function () {
 
     $this->actingAs($user)->post(route('ganhos.store'), [
         'descricao'  => 'Salário',
-        'fonte'      => 'Salário',
+        'fonteId'    => fonteId($user, 'Salário'),
         'data'       => '05/01/2026',
         'valor'      => 5000,
         'dataLimite' => '02/2026',
@@ -261,7 +261,7 @@ test('update sem escopo altera apenas o registro editado', function () {
     $this->actingAs($user)
         ->put(route('ganhos.update', $primeiro->id), [
             'descricao' => 'Salário Reajustado',
-            'fonte'     => 'Salário',
+            'fonteId'   => fonteId($user, 'Salário'),
             'data'      => '05/01/2026',
             'valor'     => 5500,
         ])
@@ -277,13 +277,13 @@ test('update em grupo preserva numeracao das parcelas nao alteradas', function (
     $user = User::factory()->create();
 
     $this->actingAs($user)->post(route('despesas-variaveis.store'), [
-        'descricao' => 'Notebook',
-        'categoria' => 'Shopping',
-        'valor'     => 3000,
-        'data'      => '15/01/2026',
-        'forma'     => 'Cartão de Crédito',
-        'balanco'   => '01/2026',
-        'parcelas'  => 3,
+        'descricao'   => 'Notebook',
+        'categoriaId' => categoriaId($user, 'Shopping'),
+        'valor'       => 3000,
+        'data'        => '15/01/2026',
+        'formaId'     => formaId($user, 'Cartão de Crédito'),
+        'balanco'     => '01/2026',
+        'parcelas'    => 3,
     ]);
 
     $primeira = $user->despesasVariaveis()->orderBy('balanco')->first();
@@ -292,18 +292,18 @@ test('update em grupo preserva numeracao das parcelas nao alteradas', function (
     // então não deve ser replicada por cima de "Notebook 2/3" e "Notebook 3/3"
     $this->actingAs($user)
         ->put(route('despesas-variaveis.update', $primeira->id), [
-            'descricao' => 'Notebook 1/3',
-            'categoria' => 'Eletrônicos',
-            'valor'     => 1000,
-            'data'      => '15/01/2026',
-            'forma'     => 'Cartão de Crédito',
-            'balanco'   => '01/2026',
-            'escopo'    => 'grupo',
+            'descricao'   => 'Notebook 1/3',
+            'categoriaId' => categoriaId($user, 'Eletrônicos'),
+            'valor'       => 1000,
+            'data'        => '15/01/2026',
+            'formaId'     => formaId($user, 'Cartão de Crédito'),
+            'balanco'     => '01/2026',
+            'escopo'      => 'grupo',
         ])
         ->assertRedirect();
 
     $parcelas = $user->despesasVariaveis()->orderBy('balanco')->get();
-    expect($parcelas->every(fn ($p) => $p->categoria === 'Eletrônicos'))->toBeTrue();
+    expect($parcelas->every(fn ($p) => $p->categoria->nome === 'Eletrônicos'))->toBeTrue();
     expect($parcelas[1]->descricao)->toBe('Notebook 2/3');
     expect($parcelas[2]->descricao)->toBe('Notebook 3/3');
 });
@@ -312,13 +312,13 @@ test('update em grupo nao afeta registros de outro usuario', function () {
     $user   = User::factory()->create();
     $other  = User::factory()->create();
     $grupo  = (string) Str::uuid();
-    $meu    = $user->ganhos()->create(['descricao' => 'Salário', 'fonte' => 'Salário', 'data' => '2026-01-05', 'valor' => 100, 'grupo_id' => $grupo]);
-    $alheio = $other->ganhos()->create(['descricao' => 'Salário', 'fonte' => 'Salário', 'data' => '2026-01-05', 'valor' => 100, 'grupo_id' => $grupo]);
+    $meu    = $user->ganhos()->create(['descricao' => 'Salário', 'fonte_renda_id' => fonteId($user, 'Salário'), 'data' => '2026-01-05', 'valor' => 100, 'grupo_id' => $grupo]);
+    $alheio = $other->ganhos()->create(['descricao' => 'Salário', 'fonte_renda_id' => fonteId($other, 'Salário'), 'data' => '2026-01-05', 'valor' => 100, 'grupo_id' => $grupo]);
 
     $this->actingAs($user)
         ->put(route('ganhos.update', $meu->id), [
             'descricao' => 'Alterado',
-            'fonte'     => 'Salário',
+            'fonteId'   => fonteId($user, 'Salário'),
             'data'      => '05/01/2026',
             'valor'     => 999,
             'escopo'    => 'grupo',
@@ -333,34 +333,34 @@ test('update em grupo de despesa fixa preserva vencimento e pagamento individuai
     $user = User::factory()->create();
 
     $this->actingAs($user)->post(route('despesas-fixas.store'), [
-        'descricao'  => 'Internet',
-        'categoria'  => 'Casa',
-        'valor'      => 120,
-        'vencimento' => '15/01/2026',
-        'status'     => 'Pago',
-        'dataPgto'   => '14/01/2026',
-        'forma'      => 'Pix',
-        'dataLimite' => '03/2026',
+        'descricao'   => 'Internet',
+        'categoriaId' => categoriaId($user, 'Casa'),
+        'valor'       => 120,
+        'vencimento'  => '15/01/2026',
+        'status'      => 'Pago',
+        'dataPgto'    => '14/01/2026',
+        'formaId'     => formaId($user, 'Pix'),
+        'dataLimite'  => '03/2026',
     ]);
 
     $primeira = $user->despesasFixas()->orderBy('vencimento')->first();
 
     $this->actingAs($user)
         ->put(route('despesas-fixas.update', $primeira->id), [
-            'descricao'  => 'Internet Fibra',
-            'categoria'  => 'Casa',
-            'valor'      => 140,
-            'vencimento' => '15/01/2026',
-            'status'     => 'Pago',
-            'dataPgto'   => '14/01/2026',
-            'forma'      => 'Boleto',
-            'escopo'     => 'grupo',
+            'descricao'   => 'Internet Fibra',
+            'categoriaId' => categoriaId($user, 'Casa'),
+            'valor'       => 140,
+            'vencimento'  => '15/01/2026',
+            'status'      => 'Pago',
+            'dataPgto'    => '14/01/2026',
+            'formaId'     => formaId($user, 'Boleto'),
+            'escopo'      => 'grupo',
         ])
         ->assertRedirect();
 
     $despesas = $user->despesasFixas()->orderBy('vencimento')->get();
     expect($despesas->every(fn ($d) => $d->descricao === 'Internet Fibra'))->toBeTrue();
-    expect($despesas->every(fn ($d) => $d->forma === 'Boleto'))->toBeTrue();
+    expect($despesas->every(fn ($d) => $d->formaPagamento->nome === 'Boleto'))->toBeTrue();
     expect($despesas[1]->vencimento->format('Y-m-d'))->toBe('2026-02-15');
     expect($despesas[1]->data_pgto->format('Y-m-d'))->toBe('2026-02-14');
     expect($despesas[2]->vencimento->format('Y-m-d'))->toBe('2026-03-15');
@@ -369,10 +369,10 @@ test('update em grupo de despesa fixa preserva vencimento e pagamento individuai
 test('escopo grupo remove apenas o registro e os vinculados posteriores', function () {
     $user  = User::factory()->create();
     $grupo = (string) Str::uuid();
-    $jan   = $user->ganhos()->create(['descricao' => 'Salário', 'fonte' => 'Salário', 'data' => '2026-01-05', 'valor' => 100, 'grupo_id' => $grupo]);
-    $fev   = $user->ganhos()->create(['descricao' => 'Salário', 'fonte' => 'Salário', 'data' => '2026-02-05', 'valor' => 100, 'grupo_id' => $grupo]);
-    $user->ganhos()->create(['descricao' => 'Salário', 'fonte' => 'Salário', 'data' => '2026-03-05', 'valor' => 100, 'grupo_id' => $grupo]);
-    $user->ganhos()->create(['descricao' => 'Salário', 'fonte' => 'Salário', 'data' => '2026-04-05', 'valor' => 100, 'grupo_id' => $grupo]);
+    $jan   = $user->ganhos()->create(['descricao' => 'Salário', 'fonte_renda_id' => fonteId($user, 'Salário'), 'data' => '2026-01-05', 'valor' => 100, 'grupo_id' => $grupo]);
+    $fev   = $user->ganhos()->create(['descricao' => 'Salário', 'fonte_renda_id' => fonteId($user, 'Salário'), 'data' => '2026-02-05', 'valor' => 100, 'grupo_id' => $grupo]);
+    $user->ganhos()->create(['descricao' => 'Salário', 'fonte_renda_id' => fonteId($user, 'Salário'), 'data' => '2026-03-05', 'valor' => 100, 'grupo_id' => $grupo]);
+    $user->ganhos()->create(['descricao' => 'Salário', 'fonte_renda_id' => fonteId($user, 'Salário'), 'data' => '2026-04-05', 'valor' => 100, 'grupo_id' => $grupo]);
 
     $this->actingAs($user)
         ->delete(route('ganhos.destroy', $fev->id), ['escopo' => 'grupo'])
@@ -386,13 +386,13 @@ test('escopo grupo em despesa variavel usa o mes de balanco como referencia', fu
     $user = User::factory()->create();
 
     $this->actingAs($user)->post(route('despesas-variaveis.store'), [
-        'descricao' => 'Notebook',
-        'categoria' => 'Shopping',
-        'valor'     => 3000,
-        'data'      => '15/01/2026',
-        'forma'     => 'Cartão de Crédito',
-        'balanco'   => '01/2026',
-        'parcelas'  => 3,
+        'descricao'   => 'Notebook',
+        'categoriaId' => categoriaId($user, 'Shopping'),
+        'valor'       => 3000,
+        'data'        => '15/01/2026',
+        'formaId'     => formaId($user, 'Cartão de Crédito'),
+        'balanco'     => '01/2026',
+        'parcelas'    => 3,
     ]);
 
     $segunda = $user->despesasVariaveis()->orderBy('balanco')->skip(1)->first();
@@ -409,12 +409,12 @@ test('home expoe grupoRestantes contando o registro e os posteriores', function 
 
     $this->actingAs($user)->post(route('ganhos.store'), [
         'descricao'  => 'Salário',
-        'fonte'      => 'Salário',
+        'fonteId'    => fonteId($user, 'Salário'),
         'data'       => '05/11/2026',
         'valor'      => 5000,
         'dataLimite' => '01/2027',
     ]);
-    $user->ganhos()->create(['descricao' => 'Bônus', 'fonte' => 'Salário', 'data' => '2026-12-20', 'valor' => 500]);
+    $user->ganhos()->create(['descricao' => 'Bônus', 'fonte_renda_id' => fonteId($user, 'Salário'), 'data' => '2026-12-20', 'valor' => 500]);
 
     $this->actingAs($user)
         ->get(route('home', ['ano' => 2026]))

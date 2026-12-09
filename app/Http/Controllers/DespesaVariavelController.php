@@ -6,7 +6,7 @@ use App\Concerns\HandlesGroupedRecords;
 use Carbon\Carbon;
 use Illuminate\Http\{RedirectResponse, Request};
 use Illuminate\Support\Str;
-use Illuminate\Validation\ValidationException;
+use Illuminate\Validation\{Rule, ValidationException};
 
 class DespesaVariavelController extends Controller
 {
@@ -15,14 +15,14 @@ class DespesaVariavelController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $data = $request->validate([
-            'descricao'  => 'required|string|max:255',
-            'categoria'  => 'required|string|max:255',
-            'valor'      => 'required|numeric|min:0',
-            'data'       => 'required|string|date_format:d/m/Y',
-            'forma'      => 'nullable|string|max:255',
-            'balanco'    => 'required|string|date_format:m/Y',
-            'parcelas'   => 'nullable|integer|min:1|max:12',
-            'dataLimite' => 'nullable|string|date_format:m/Y',
+            'descricao'   => 'required|string|max:255',
+            'categoriaId' => ['required', 'integer', Rule::exists('categorias', 'id')->where('user_id', $request->user()->id)],
+            'valor'       => 'required|numeric|min:0',
+            'data'        => 'required|string|date_format:d/m/Y',
+            'formaId'     => ['nullable', 'integer', Rule::exists('formas_pagamento', 'id')->where('user_id', $request->user()->id)],
+            'balanco'     => 'required|string|date_format:m/Y',
+            'parcelas'    => 'nullable|integer|min:1|max:12',
+            'dataLimite'  => 'nullable|string|date_format:m/Y',
         ]);
 
         $data['data'] = Carbon::createFromFormat('d/m/Y', $data['data'])->toDateString();
@@ -32,7 +32,10 @@ class DespesaVariavelController extends Controller
             ? Carbon::createFromFormat('m/Y', $data['dataLimite'])->startOfMonth()
             : null;
 
-        unset($data['balanco'], $data['parcelas'], $data['dataLimite']);
+        $data['categoria_id']       = $data['categoriaId'];
+        $data['forma_pagamento_id'] = $data['formaId'] ?? null;
+
+        unset($data['balanco'], $data['parcelas'], $data['dataLimite'], $data['categoriaId'], $data['formaId']);
 
         if ($dataLimite && $balancoDate->diffInMonths($dataLimite) > 60) {
             throw ValidationException::withMessages([
@@ -85,18 +88,22 @@ class DespesaVariavelController extends Controller
     public function update(Request $request, int $id): RedirectResponse
     {
         $data = $request->validate([
-            'descricao' => 'required|string|max:255',
-            'categoria' => 'required|string|max:255',
-            'valor'     => 'required|numeric|min:0',
-            'data'      => 'required|string|date_format:d/m/Y',
-            'forma'     => 'nullable|string|max:255',
-            'balanco'   => 'required|string|date_format:m/Y',
+            'descricao'   => 'required|string|max:255',
+            'categoriaId' => ['required', 'integer', Rule::exists('categorias', 'id')->where('user_id', $request->user()->id)],
+            'valor'       => 'required|numeric|min:0',
+            'data'        => 'required|string|date_format:d/m/Y',
+            'formaId'     => ['nullable', 'integer', Rule::exists('formas_pagamento', 'id')->where('user_id', $request->user()->id)],
+            'balanco'     => 'required|string|date_format:m/Y',
         ]);
 
         $data['data']    = Carbon::createFromFormat('d/m/Y', $data['data'])->toDateString();
         $data['balanco'] = Carbon::createFromFormat('m/Y', $data['balanco'])->startOfMonth()->toDateString();
 
-        $this->updateWithScope($request, $request->user()->despesasVariaveis(), $id, $data, ['descricao', 'categoria', 'valor', 'forma']);
+        $data['categoria_id']       = $data['categoriaId'];
+        $data['forma_pagamento_id'] = $data['formaId'] ?? null;
+        unset($data['categoriaId'], $data['formaId']);
+
+        $this->updateWithScope($request, $request->user()->despesasVariaveis(), $id, $data, ['descricao', 'categoria_id', 'valor', 'forma_pagamento_id']);
 
         return back();
     }

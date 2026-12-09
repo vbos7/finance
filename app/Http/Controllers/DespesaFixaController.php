@@ -6,7 +6,7 @@ use App\Concerns\HandlesGroupedRecords;
 use Carbon\Carbon;
 use Illuminate\Http\{RedirectResponse, Request};
 use Illuminate\Support\Str;
-use Illuminate\Validation\ValidationException;
+use Illuminate\Validation\{Rule, ValidationException};
 
 class DespesaFixaController extends Controller
 {
@@ -15,14 +15,14 @@ class DespesaFixaController extends Controller
     public function store(Request $request): RedirectResponse
     {
         $data = $request->validate([
-            'descricao'  => 'required|string|max:255',
-            'categoria'  => 'required|string|max:255',
-            'valor'      => 'required|numeric|min:0',
-            'vencimento' => 'required|string|date_format:d/m/Y',
-            'status'     => 'required|string|max:255',
-            'dataPgto'   => 'nullable|string|date_format:d/m/Y',
-            'forma'      => 'nullable|string|max:255',
-            'dataLimite' => 'nullable|string|date_format:m/Y',
+            'descricao'   => 'required|string|max:255',
+            'categoriaId' => ['required', 'integer', Rule::exists('categorias', 'id')->where('user_id', $request->user()->id)],
+            'valor'       => 'required|numeric|min:0',
+            'vencimento'  => 'required|string|date_format:d/m/Y',
+            'status'      => 'required|string|max:255',
+            'dataPgto'    => 'nullable|string|date_format:d/m/Y',
+            'formaId'     => ['nullable', 'integer', Rule::exists('formas_pagamento', 'id')->where('user_id', $request->user()->id)],
+            'dataLimite'  => 'nullable|string|date_format:m/Y',
         ]);
 
         $vencimento = Carbon::createFromFormat('d/m/Y', $data['vencimento']);
@@ -38,11 +38,11 @@ class DespesaFixaController extends Controller
         }
 
         $base = [
-            'descricao' => $data['descricao'],
-            'categoria' => $data['categoria'],
-            'valor'     => $data['valor'],
-            'status'    => $data['status'],
-            'forma'     => $data['forma'] ?? null,
+            'descricao'          => $data['descricao'],
+            'categoria_id'       => $data['categoriaId'],
+            'valor'              => $data['valor'],
+            'status'             => $data['status'],
+            'forma_pagamento_id' => $data['formaId'] ?? null,
         ];
 
         if ($dataLimite && $dataLimite->gte($vencimento->copy()->startOfMonth())) {
@@ -71,24 +71,24 @@ class DespesaFixaController extends Controller
     public function update(Request $request, int $id): RedirectResponse
     {
         $data = $request->validate([
-            'descricao'  => 'required|string|max:255',
-            'categoria'  => 'required|string|max:255',
-            'valor'      => 'required|numeric|min:0',
-            'vencimento' => 'required|string|date_format:d/m/Y',
-            'status'     => 'required|string|max:255',
-            'dataPgto'   => 'nullable|string|date_format:d/m/Y',
-            'forma'      => 'nullable|string|max:255',
+            'descricao'   => 'required|string|max:255',
+            'categoriaId' => ['required', 'integer', Rule::exists('categorias', 'id')->where('user_id', $request->user()->id)],
+            'valor'       => 'required|numeric|min:0',
+            'vencimento'  => 'required|string|date_format:d/m/Y',
+            'status'      => 'required|string|max:255',
+            'dataPgto'    => 'nullable|string|date_format:d/m/Y',
+            'formaId'     => ['nullable', 'integer', Rule::exists('formas_pagamento', 'id')->where('user_id', $request->user()->id)],
         ]);
 
         $this->updateWithScope($request, $request->user()->despesasFixas(), $id, [
-            'descricao'  => $data['descricao'],
-            'categoria'  => $data['categoria'],
-            'valor'      => $data['valor'],
-            'vencimento' => Carbon::createFromFormat('d/m/Y', $data['vencimento'])->toDateString(),
-            'status'     => $data['status'],
-            'data_pgto'  => !empty($data['dataPgto']) ? Carbon::createFromFormat('d/m/Y', $data['dataPgto'])->toDateString() : null,
-            'forma'      => $data['forma'] ?? null,
-        ], ['descricao', 'categoria', 'valor', 'forma', 'status']);
+            'descricao'          => $data['descricao'],
+            'categoria_id'       => $data['categoriaId'],
+            'valor'              => $data['valor'],
+            'vencimento'         => Carbon::createFromFormat('d/m/Y', $data['vencimento'])->toDateString(),
+            'status'             => $data['status'],
+            'data_pgto'          => !empty($data['dataPgto']) ? Carbon::createFromFormat('d/m/Y', $data['dataPgto'])->toDateString() : null,
+            'forma_pagamento_id' => $data['formaId'] ?? null,
+        ], ['descricao', 'categoria_id', 'valor', 'forma_pagamento_id', 'status']);
 
         return back();
     }

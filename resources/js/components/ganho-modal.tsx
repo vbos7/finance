@@ -5,13 +5,13 @@ import { ChevronDownIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Calendar } from "@/components/ui/calendar";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
-import { Combobox, ComboboxContent, ComboboxEmpty, ComboboxInput, ComboboxItem, ComboboxList } from "@/components/ui/combobox";
 import { Spinner } from "@/components/ui/spinner";
 import CurrencyInput from "@/components/currency-input";
+import OptionCombobox, { type Opcao } from "@/components/option-combobox";
 
 export interface GanhoFormData {
     descricao: string;
-    fonte: string;
+    fonteId: string;
     data: string;
     valor: string;
     dataLimite: string;
@@ -23,14 +23,13 @@ interface Props {
     onSubmit: (data: GanhoFormData) => void;
     initialData?: GanhoFormData;
     onDelete?: () => void;
-    fontes?: string[];
+    fontes: Opcao[];
     loading?: boolean;
 }
 
-const FONTES_DEFAULT = ["Trabalho", "Investimentos", "Manutenções", "Freelance", "Outros"];
 const MESES = ["Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho", "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"];
 
-const empty: GanhoFormData = { descricao: "", fonte: "", data: "", valor: "", dataLimite: "" };
+const empty: GanhoFormData = { descricao: "", fonteId: "", data: "", valor: "", dataLimite: "" };
 
 const inputCls = "w-full h-9 px-3 rounded-md border border-zinc-200 text-sm text-zinc-900 placeholder:text-zinc-400 focus:outline-none focus:ring-2 focus:ring-zinc-950/10 focus:border-zinc-400 bg-white";
 
@@ -81,7 +80,7 @@ export default function GanhoModal({ open, onClose, onSubmit, initialData, onDel
     const handleClose = () => { if (loading) return; setForm(empty); setRecorrente(false); onClose(); };
 
     const handleSubmit = () => {
-        if (!form.descricao || !form.valor) return;
+        if (!form.descricao || !form.fonteId || !form.valor) return;
         onSubmit(form);
     };
 
@@ -105,15 +104,7 @@ export default function GanhoModal({ open, onClose, onSubmit, initialData, onDel
                     <div className="grid grid-cols-2 gap-3">
                         <div className="space-y-1.5">
                             <label className="block text-sm font-medium text-zinc-700">Fonte de Renda</label>
-                            <Combobox items={fontes ?? FONTES_DEFAULT} value={form.fonte || null} onValueChange={val => sf("fonte", val ?? "")}>
-                                <ComboboxInput placeholder="Selecione..." className="w-full" />
-                                <ComboboxContent>
-                                    <ComboboxEmpty>Nenhum item encontrado.</ComboboxEmpty>
-                                    <ComboboxList>
-                                        {item => <ComboboxItem key={item} value={item}>{item}</ComboboxItem>}
-                                    </ComboboxList>
-                                </ComboboxContent>
-                            </Combobox>
+                            <OptionCombobox options={fontes} value={form.fonteId} onChange={v => sf("fonteId", v)} emptyText="Nenhuma fonte de renda cadastrada." />
                         </div>
                         <div className="space-y-1.5">
                             <label className="block text-sm font-medium text-zinc-700">Valor (R$)</label>
